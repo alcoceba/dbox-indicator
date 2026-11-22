@@ -1,0 +1,63 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+.dbox-indicator-icon {
+    opacity: 1.0;
+}
+
+.dbox-state-paused {
+    opacity: 0.75;
+}
+
+.dbox-state-dimmed {
+    opacity: 0.55;
+}
+
+.dbox-menu-header-box {
+    spacing: 8px;
+    padding: 2px 0;
+}
+
+.dbox-menu-header-icon {
+    icon-size: 16px;
+}
+
+.dbox-menu-title {
+    font-weight: bold;
+}
+
+.dbox-menu-details {
+    font-size: 0.9em;
+    opacity: 0.85;
+    max-width: 300px;
+    padding-top: 2px;
+}
+
+.dbox-menu-account-box {
+    spacing: 4px;
+    padding: 2px 0;
+}
+
+.dbox-menu-meta-row {
+    spacing: 12px;
+}
+
+.dbox-menu-meta-key {
+    font-size: 0.9em;
+    opacity: 0.7;
+    min-width: 64px;
+}
+
+.dbox-menu-meta-value {
+    font-size: 0.9em;
+    max-width: 240px;
+}
+
+.dbox-menu-refresh-item {
+    spacing: 8px;
+}
+
+.dbox-menu-updated {
+    font-size: 0.85em;
+    opacity: 0.65;
+    padding-left: 16px;
+}
