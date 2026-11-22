@@ -12,6 +12,7 @@ import {DBoxIndicator} from './ui/indicator.js';
 
 const ACTIVE_POLL_SECONDS = 2;
 const STEADY_POLL_SECONDS = 5;
+const SYNCED_FLASH_SECONDS = 4;
 const FILE_EVENT_DEBOUNCE_MS = 300;
 const MONITORED_FILES = new Set(['command_socket', 'info.json', 'dropbox.pid']);
 
@@ -21,14 +22,26 @@ export default class DBoxIndicatorExtension extends Extension {
         this._cancellable = new Gio.Cancellable();
         this._client = new DropboxClient();
 
+        this._settings = this.getSettings();
+        this._useStatusColors = this._settings.get_boolean('use-status-colors');
+        this._settingsSignalId = this._settings.connect('changed::use-status-colors', () => {
+            if (!this._enabled || !this._settings)
+                return;
+            this._useStatusColors = this._settings.get_boolean('use-status-colors');
+            this._renderCurrentSnapshot();
+        });
+
         this._pollTimerId = 0;
         this._debounceTimerId = 0;
+        this._flashTimerId = 0;
+        this._flashKind = null;
         this._fileMonitor = null;
         this._fileMonitorSignalId = 0;
 
         this._inFlight = false;
         this._pendingRefresh = false;
-        this._lastState = DropboxState.CONNECTING;
+        this._lastState = null;
+        this._lastSnapshot = null;
 
         this._indicator = new DBoxIndicator(this.dir, () => {
             this._triggerRefresh(true);
@@ -47,6 +60,12 @@ export default class DBoxIndicatorExtension extends Extension {
             this._cancellable = null;
         }
 
+        if (this._settings && this._settingsSignalId !== 0) {
+            this._settings.disconnect(this._settingsSignalId);
+            this._settingsSignalId = 0;
+        }
+        this._settings = null;
+
         if (this._pollTimerId !== 0) {
             GLib.Source.remove(this._pollTimerId);
             this._pollTimerId = 0;
@@ -57,6 +76,7 @@ export default class DBoxIndicatorExtension extends Extension {
             this._debounceTimerId = 0;
         }
 
+        this._clearFlash();
         this._teardownFileMonitor();
 
         if (this._indicator) {
@@ -65,8 +85,76 @@ export default class DBoxIndicatorExtension extends Extension {
         }
 
         this._client = null;
+        this._lastState = null;
+        this._lastSnapshot = null;
         this._inFlight = false;
         this._pendingRefresh = false;
+    }
+
+    _clearFlash() {
+        if (this._flashTimerId !== 0) {
+            GLib.Source.remove(this._flashTimerId);
+            this._flashTimerId = 0;
+        }
+        this._flashKind = null;
+    }
+
+    _startFlash(kind, durationSeconds) {
+        this._clearFlash();
+        if (!this._enabled)
+            return;
+
+        this._flashKind = kind;
+        this._flashTimerId = GLib.timeout_add_seconds(
+            GLib.PRIORITY_DEFAULT,
+            durationSeconds,
+            () => {
+                this._flashTimerId = 0;
+                this._flashKind = null;
+                this._renderCurrentSnapshot();
+                return GLib.SOURCE_REMOVE;
+            }
+        );
+    }
+
+    _updateFlashForTransition(prevState, nextState) {
+        if (nextState === DropboxState.SYNCING) {
+            this._clearFlash();
+            return;
+        }
+
+        if (nextState === DropboxState.CONNECTED && prevState === DropboxState.SYNCING) {
+            this._startFlash('synced', SYNCED_FLASH_SECONDS);
+            return;
+        }
+
+        if (this._flashKind === 'synced' && nextState !== DropboxState.CONNECTED)
+            this._clearFlash();
+    }
+
+    _getVisualOptions(state) {
+        const showSyncedBadge = state === DropboxState.CONNECTED && this._flashKind === 'synced';
+        let pillTone = null;
+
+        if (this._useStatusColors) {
+            if (state === DropboxState.SYNCING)
+                pillTone = 'syncing';
+            else if (showSyncedBadge)
+                pillTone = 'synced';
+            else if (state === DropboxState.ERROR)
+                pillTone = 'error';
+        }
+
+        return {pillTone, showSyncedBadge};
+    }
+
+    _renderCurrentSnapshot() {
+        if (!this._enabled || !this._indicator || !this._lastSnapshot)
+            return;
+        this._indicator.updateSnapshot(
+            this._lastSnapshot,
+            this._getVisualOptions(this._lastSnapshot.state)
+        );
     }
 
     _setupFileMonitor() {
@@ -197,15 +285,19 @@ export default class DBoxIndicatorExtension extends Extension {
             if (!this._enabled || !this._indicator)
                 return;
 
+            const prevState = this._lastState;
             this._lastState = snapshot.state;
-            this._indicator.updateSnapshot(snapshot);
+            this._lastSnapshot = snapshot;
+            this._updateFlashForTransition(prevState, snapshot.state);
+            this._renderCurrentSnapshot();
         } catch (err) {
             if (err instanceof DropboxCancelledError || !this._enabled)
                 return;
 
             console.error(`[dbox-indicator] Unexpected poll error: ${err.message}`);
+            const prevState = this._lastState;
             this._lastState = DropboxState.ERROR;
-            this._indicator?.updateSnapshot({
+            this._lastSnapshot = {
                 state: DropboxState.ERROR,
                 title: 'Error',
                 details: [err.message || 'Unexpected error while checking Dropbox status.'],
@@ -213,7 +305,9 @@ export default class DBoxIndicatorExtension extends Extension {
                 linkUrl: null,
                 rawStatus: [],
                 updatedAt: Date.now(),
-            });
+            };
+            this._updateFlashForTransition(prevState, DropboxState.ERROR);
+            this._renderCurrentSnapshot();
         } finally {
             this._inFlight = false;
             if (this._enabled) {

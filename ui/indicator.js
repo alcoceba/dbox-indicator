@@ -14,45 +14,47 @@ import {DropboxState} from '../lib/statusParser.js';
 
 const STATE_VISUALS = Object.freeze({
     [DropboxState.CONNECTED]: {
-        iconFile: 'dbox-connected-symbolic.svg',
-        stateClass: null,
+        statusIconName: null,
+        dimClass: null,
     },
     [DropboxState.SYNCING]: {
-        iconFile: 'dbox-syncing-symbolic.svg',
-        stateClass: 'dbox-state-syncing',
+        statusIconName: 'view-refresh-symbolic',
+        dimClass: null,
     },
     [DropboxState.PAUSED]: {
-        iconFile: 'dbox-paused-symbolic.svg',
-        stateClass: 'dbox-state-paused',
+        statusIconName: 'media-playback-pause-symbolic',
+        dimClass: 'dbox-state-paused',
     },
     [DropboxState.CONNECTING]: {
-        iconFile: 'dbox-disconnected-symbolic.svg',
-        stateClass: 'dbox-state-dimmed',
+        statusIconName: 'view-refresh-symbolic',
+        dimClass: 'dbox-state-dimmed',
     },
     [DropboxState.DISCONNECTED]: {
-        iconFile: 'dbox-disconnected-symbolic.svg',
-        stateClass: 'dbox-state-dimmed',
+        statusIconName: 'action-unavailable-symbolic',
+        dimClass: 'dbox-state-dimmed',
     },
     [DropboxState.NOT_CONFIGURED]: {
-        iconFile: 'dbox-unconfigured-symbolic.svg',
-        stateClass: 'dbox-state-dimmed',
+        statusIconName: 'dialog-question-symbolic',
+        dimClass: 'dbox-state-dimmed',
     },
     [DropboxState.NOT_INSTALLED]: {
-        iconFile: 'dbox-unconfigured-symbolic.svg',
-        stateClass: 'dbox-state-dimmed',
+        statusIconName: 'dialog-question-symbolic',
+        dimClass: 'dbox-state-dimmed',
     },
     [DropboxState.ERROR]: {
-        iconFile: 'dbox-error-symbolic.svg',
-        stateClass: 'dbox-state-error',
+        statusIconName: 'dialog-warning-symbolic',
+        dimClass: null,
     },
 });
 
-const ALL_STATE_CLASSES = [
-    'dbox-state-syncing',
-    'dbox-state-paused',
-    'dbox-state-dimmed',
-    'dbox-state-error',
-];
+const PILL_CLASSES = Object.freeze({
+    syncing: 'dbox-pill-syncing',
+    synced: 'dbox-pill-synced',
+    error: 'dbox-pill-error',
+});
+
+const ALL_DIM_CLASSES = ['dbox-state-paused', 'dbox-state-dimmed'];
+const ALL_PILL_CLASSES = Object.values(PILL_CLASSES);
 
 function abbreviateHome(path) {
     const home = GLib.get_home_dir();
@@ -69,12 +71,14 @@ function formatUpdatedTime(epochMs) {
     const dt = GLib.DateTime.new_from_unix_local(Math.floor(epochMs / 1000));
     if (!dt)
         return '';
-    return dt.format('%H:%M:%S') ?? '';
+    return dt.format('%H:%M') ?? '';
 }
 
 class RefreshMenuItem extends PopupMenu.PopupBaseMenuItem {
     static {
-        GObject.registerClass(this);
+        GObject.registerClass({
+            GTypeName: 'DBoxIndicatorRefreshMenuItem',
+        }, this);
     }
 
     constructor(onRefresh) {
@@ -123,33 +127,44 @@ class RefreshMenuItem extends PopupMenu.PopupBaseMenuItem {
 
 export class DBoxIndicator extends PanelMenu.Button {
     static {
-        GObject.registerClass(this);
+        GObject.registerClass({
+            GTypeName: 'DBoxIndicatorButton',
+        }, this);
     }
 
     constructor(extensionDir, onRefresh) {
         super(0.0, 'DBox Indicator', false);
 
         this._extensionDir = extensionDir;
-        this._iconCache = new Map();
+        const iconFile = this._extensionDir.get_child('icons').get_child('dbox-symbolic.svg');
+        this._dboxIcon = new Gio.FileIcon({file: iconFile});
+
+        this.add_style_class_name('dbox-panel-button');
+
+        this._panelBox = new St.BoxLayout({
+            style_class: 'dbox-panel-box',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
 
         this._panelIcon = new St.Icon({
+            gicon: this._dboxIcon,
             style_class: 'system-status-icon dbox-indicator-icon',
+            y_align: Clutter.ActorAlign.CENTER,
         });
-        this.add_child(this._panelIcon);
+        this._panelBox.add_child(this._panelIcon);
+
+        this._statusIcon = new St.Icon({
+            style_class: 'system-status-icon dbox-status-icon',
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        this._panelBox.add_child(this._statusIcon);
+
+        this.add_child(this._panelBox);
         this.accessible_name = 'Dropbox: Checking status…';
 
         this._buildMenu(onRefresh);
-        this._applyVisual(DropboxState.CONNECTING);
-    }
-
-    _getGIcon(iconFile) {
-        let gicon = this._iconCache.get(iconFile);
-        if (!gicon) {
-            const file = this._extensionDir.get_child('icons').get_child(iconFile);
-            gicon = new Gio.FileIcon({file});
-            this._iconCache.set(iconFile, gicon);
-        }
-        return gicon;
+        this._applyVisual(DropboxState.CONNECTING, {pillTone: null, showSyncedBadge: false});
     }
 
     _buildMenu(onRefresh) {
@@ -171,6 +186,7 @@ export class DBoxIndicator extends PanelMenu.Button {
         });
 
         this._menuIcon = new St.Icon({
+            gicon: this._dboxIcon,
             style_class: 'dbox-menu-header-icon',
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -212,18 +228,32 @@ export class DBoxIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(this._refreshItem);
     }
 
-    _applyVisual(state) {
+    _applyVisual(state, {pillTone = null, showSyncedBadge = false} = {}) {
         const visual = STATE_VISUALS[state] ?? STATE_VISUALS[DropboxState.ERROR];
-        const gicon = this._getGIcon(visual.iconFile);
 
-        this._panelIcon.gicon = gicon;
-        this._menuIcon.gicon = gicon;
+        const statusIconName = showSyncedBadge
+            ? 'object-select-symbolic'
+            : visual.statusIconName;
 
-        for (const cls of ALL_STATE_CLASSES)
-            this._panelIcon.remove_style_class_name(cls);
+        if (statusIconName) {
+            this._statusIcon.icon_name = statusIconName;
+            this._statusIcon.visible = true;
+        } else {
+            this._statusIcon.visible = false;
+        }
 
-        if (visual.stateClass)
-            this._panelIcon.add_style_class_name(visual.stateClass);
+        for (const cls of ALL_PILL_CLASSES)
+            this.remove_style_class_name(cls);
+
+        const pillClass = pillTone ? PILL_CLASSES[pillTone] : null;
+        if (pillClass)
+            this.add_style_class_name(pillClass);
+
+        for (const cls of ALL_DIM_CLASSES)
+            this._panelBox.remove_style_class_name(cls);
+
+        if (!pillClass && visual.dimClass)
+            this._panelBox.add_style_class_name(visual.dimClass);
     }
 
     _updateAccounts(accounts) {
@@ -291,8 +321,8 @@ export class DBoxIndicator extends PanelMenu.Button {
         this._refreshItem?.setRefreshing(refreshing);
     }
 
-    updateSnapshot(snapshot) {
-        this._applyVisual(snapshot.state);
+    updateSnapshot(snapshot, visualOptions = {}) {
+        this._applyVisual(snapshot.state, visualOptions);
         this.accessible_name = `Dropbox: ${snapshot.title}`;
         this._titleLabel.text = `Dropbox — ${snapshot.title}`;
 
@@ -313,7 +343,7 @@ export class DBoxIndicator extends PanelMenu.Button {
     }
 
     destroy() {
-        this._iconCache.clear();
+        this._dboxIcon = null;
         super.destroy();
     }
 }

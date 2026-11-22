@@ -203,6 +203,37 @@ async function runTests() {
             }
         });
 
+        // 2b. Syncing status where the target file is marked unsyncable via icon_overlay_file_status
+        await run('detects unsyncable file when get_dropbox_status reports syncing a quoted file', async () => {
+            writeTextFile(infoJsonPath, JSON.stringify({
+                personal: {path: '/home/test/Dropbox', host: 123, is_team: false, subscription_type: 'Basic'},
+            }));
+            const server = new MockDropboxServer(socketPath, (cmd, args) => {
+                if (cmd === 'get_dropbox_status')
+                    return 'ok\nstatus\tSyncing "development.tar.xz"\tUploading "development.tar.xz"...\ndone\n';
+                if (cmd === 'icon_overlay_file_status') {
+                    assert(args.includes('path\t/home/test/Dropbox/development.tar.xz'), 'checks file path');
+                    return 'ok\nstatus\tunsyncable\ndone\n';
+                }
+                return 'not ok\nUnexpected command\ndone\n';
+            });
+            server.start();
+            try {
+                const client = new DropboxClient({
+                    dropboxDir: tmpDir,
+                    commandSocketPath: socketPath,
+                    infoJsonPath,
+                    checkInstalled: () => true,
+                });
+                const snap = await client.getStatus();
+                assertEqual(snap.state, DropboxState.ERROR, 'state');
+                assertEqual(snap.title, 'Sync error', 'title');
+                assertEqual(snap.details[0], 'Can\'t sync "development.tar.xz"', 'unsyncable detail');
+            } finally {
+                server.stop();
+            }
+        });
+
         // 3. Unlinked daemon with needs_link URL
         await run('queries needs_link when info.json is missing and extracts link URL', async () => {
             removeIfExists(infoJsonPath);

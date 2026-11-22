@@ -31,15 +31,17 @@ make disable
 
 # Tail GNOME Shell logs filtered for this extension
 make logs
+
+# Pack, install, and launch a nested GNOME Shell 51 devkit window (requires mutter-devkit)
+make visual-test
 ```
 
-### Testing in a Nested Wayland Session
+### Testing in a Nested Wayland Session (GNOME Shell 51 Devkit)
 
-To test changes safely without restarting your main desktop session:
+To test UI, icon, and stylesheet changes safely without logging out of your main desktop session, run `make visual-test` (alias: `make devkit`). On Fedora 45, `/usr/libexec/mutter-devkit` is bundled with `mutter` (otherwise install `mutter-devkit`):
 
 ```bash
-make install
-dbus-run-session -- gnome-shell --nested --wayland
+make visual-test
 ```
 
 ---

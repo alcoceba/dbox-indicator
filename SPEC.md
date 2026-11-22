@@ -15,10 +15,11 @@ Fedora Workstation ships vanilla GNOME without a legacy system tray / AppIndicat
 
 ### 1.1 Goals (v1)
 - Always-visible native top-bar indicator in GNOME Shell's right status area.
-- Pure GNOME symbolic monochrome SVG icons (`*-symbolic.svg`) with clear per-state emblems and subtle dimming for inactive states.
+- Full-size GNOME symbolic Dropbox icon (`icons/dbox-symbolic.svg`) paired side-by-side with a tiny native Adwaita symbolic status icon (`0.727em` / ~`11px`).
+- Optional status pill colors (enabled by default, configurable in Preferences via GSettings): vivid orange while syncing, vivid green briefly (`4s`) after syncing finishes, and vivid red on errors.
 - Clear distinction between all operational states: **Connected (Up to date)**, **Syncing**, **Paused**, **Connecting**, **Disconnected (Stopped/Offline)**, **Not Configured (Unlinked)**, **Not Installed**, and **Error**.
 - Read-only dropdown menu displaying live status details (sync progress, error text, account type, Dropbox folder path, last update time) plus a manual **Refresh** action.
-- Zero external dependencies beyond standard Fedora 45 / GNOME Shell 51 runtime libraries (`GLib`, `Gio`, `St`, `GObject`, `Clutter`, `Pango`).
+- Zero external dependencies beyond standard Fedora 45 / GNOME Shell 51 runtime libraries (`GLib`, `Gio`, `St`, `GObject`, `Clutter`, `Pango`, `Adw`).
 - Zero blocking I/O and zero subprocess spawning during normal status polling.
 - Strict lifecycle hygiene compliant with `extensions.gnome.org` review guidelines.
 
@@ -26,7 +27,6 @@ Fedora Workstation ships vanilla GNOME without a legacy system tray / AppIndicat
 - Daemon control actions (Start / Stop / Pause / Resume / Selective Sync / Bandwidth Limits).
 - Opening folders, browsers, or launching external applications from the menu.
 - Desktop notifications on state transitions.
-- GSettings / Libadwaita preferences dialog.
 - Support for alternative Dropbox clients (`maestral`, `rclone`).
 - Support for non-GNOME desktops (KDE, Waybar, XFCE, macOS, Windows).
 
@@ -116,6 +116,7 @@ Protocol matches `/usr/bin/dropbox` (`DropboxCommand`):
 | Command | Arguments | Expected `ok` Payload | When Called |
 |---|---|---|---|
 | `get_dropbox_status` | *(none)* | `{ status: string[] }` | Every poll when daemon socket is reachable |
+| `icon_overlay_file_status` | `{ path: string }` | `{ status: string[] }` | When `get_dropbox_status` names a quoted file (e.g. `Syncing "foo"`), checks whether the daemon marked it `unsyncable` |
 | `needs_link` | *(none)* | `{ link_url?: string[] }` | Only when `info.json` is missing/empty OR status indicates linking is required |
 
 #### Socket Error Taxonomy
@@ -204,22 +205,24 @@ interface StatusSnapshot {
 ### 6.1 Top-Bar Indicator (`ui/indicator.js`)
 - `DBoxIndicator extends PanelMenu.Button` placed in `Main.panel.addToStatusArea(uuid, indicator, 0, 'right')`.
 - Always visible regardless of state.
-- `St.Icon` (`system-status-icon dbox-indicator-icon`) loaded via `Gio.FileIcon` pointing to `icons/dbox-*-symbolic.svg`.
+- Contains an `St.BoxLayout` (`spacing: 0.25em`) with:
+  - Left: full-size `16x16` (`1.091em`) symbolic Dropbox icon (`icons/dbox-symbolic.svg`).
+  - Right: tiny (`0.727em` / ~`11px`) native Adwaita symbolic status icon (`St.Icon`), hidden during steady `connected` state so the top bar stays clean and minimal.
 
-### 6.2 Symbolic Icon Set (`icons/`)
+### 6.2 State Icons, Pill Colors & Preferences (`prefs.js` / GSettings)
 
-All icons are `16x16` monochrome SVGs (`fill="#2e3436"`) following GNOME's `*-symbolic.svg` specification:
+GSettings schema `org.gnome.shell.extensions.dbox-indicator` exposes `use-status-colors` (boolean, default `true`), toggled live via `prefs.js` (`Adw.SwitchRow`):
 
-| State | Icon File | Visual Emblem | CSS Modifier Class |
+| State | Side Status Icon (Adwaita, tiny `0.727em`) | Pill Color (when enabled) | Opacity (neutral) |
 |---|---|---|---|
-| `connected` | `dbox-connected-symbolic.svg` | Checkmark badge | *(default, opacity `1.0`)* |
-| `syncing` | `dbox-syncing-symbolic.svg` | Circular sync arrows | `dbox-state-syncing` (`1.0`) |
-| `paused` | `dbox-paused-symbolic.svg` | Pause bars (`‖`) | `dbox-state-paused` (`0.75`) |
-| `connecting` | `dbox-disconnected-symbolic.svg` | Offline `×` badge | `dbox-state-dimmed` (`0.55`) |
-| `disconnected` | `dbox-disconnected-symbolic.svg` | Offline `×` badge | `dbox-state-dimmed` (`0.55`) |
-| `not_configured` | `dbox-unconfigured-symbolic.svg` | Question mark (`?`) | `dbox-state-dimmed` (`0.55`) |
-| `not_installed` | `dbox-unconfigured-symbolic.svg` | Question mark (`?`) | `dbox-state-dimmed` (`0.55`) |
-| `error` | `dbox-error-symbolic.svg` | Exclamation badge (`!`) | `dbox-state-error` (`1.0`) |
+| `connected` (steady) | *(hidden)* | Neutral | `1.0` |
+| `connected` (just synced, `4s`) | `object-select-symbolic` | Vivid green (`#2ec27e`) | `1.0` |
+| `syncing` | `view-refresh-symbolic` | Vivid orange (`#ff7800`) | `1.0` |
+| `paused` | `media-playback-pause-symbolic` | Neutral | `0.75` |
+| `connecting` | `view-refresh-symbolic` | Neutral | `0.55` |
+| `disconnected` | `action-unavailable-symbolic` | Neutral | `0.55` |
+| `not_configured` / `not_installed` | `dialog-question-symbolic` | Neutral | `0.55` |
+| `error` | `dialog-warning-symbolic` | Vivid red (`#e01b24`) | `1.0` |
 
 ### 6.3 Dropdown Menu Layout (Read-Only + Refresh)
 
@@ -231,7 +234,7 @@ All icons are `16x16` monochrome SVGs (`fill="#2e3436"`) following GNOME's `*-sy
 │ Account   Personal (Basic)                   │  ← Shown when info.json has account(s)
 │ Folder    ~/Dropbox                          │  ← Home prefix shortened to ~
 ├──────────────────────────────────────────────┤
-│ [↻] Refresh                 Updated 11:28:10 │  ← Clickable Refresh (stays open) + timestamp
+│ [↻] Refresh                    Updated 11:28 │  ← Clickable Refresh (stays open) + timestamp
 └──────────────────────────────────────────────┘
 ```
 
@@ -250,19 +253,17 @@ dbox-indicator/
 ├── SPEC.md                               # This specification
 ├── metadata.json                         # GNOME Shell 51 extension manifest
 ├── extension.js                          # Extension entry point & lifecycle controller
-├── stylesheet.css                        # Top-bar dimming & popup styling
+├── prefs.js                              # Libadwaita preferences (Use status colors)
+├── stylesheet.css                        # Top-bar pill styling & popup typography
+├── schemas/
+│   └── org.gnome.shell.extensions.dbox-indicator.gschema.xml
 ├── lib/
 │   ├── dropboxClient.js                  # Async AF_UNIX socket client & filesystem probes
 │   └── statusParser.js                   # Pure state classifier
 ├── ui/
 │   └── indicator.js                      # PanelMenu.Button & read-only PopupMenu
 ├── icons/
-│   ├── dbox-connected-symbolic.svg
-│   ├── dbox-syncing-symbolic.svg
-│   ├── dbox-paused-symbolic.svg
-│   ├── dbox-disconnected-symbolic.svg
-│   ├── dbox-unconfigured-symbolic.svg
-│   └── dbox-error-symbolic.svg
+│   └── dbox-symbolic.svg                 # Full-size 16x16 symbolic Dropbox mark
 └── tests/
     ├── test_status_parser.js             # Unit tests for all states & edge cases
     └── test_dropbox_client.js            # Mock AF_UNIX socket integration tests

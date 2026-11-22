@@ -2,6 +2,7 @@
   "uuid": "dbox-indicator@alcoceba.github.io",
   "name": "DBox Indicator",
   "description": "Shows the live status of the official Dropbox Linux daemon in the GNOME top bar using native symbolic icons.",
+  "settings-schema": "org.gnome.shell.extensions.dbox-indicator",
   "shell-version": [
     "51"
   ],

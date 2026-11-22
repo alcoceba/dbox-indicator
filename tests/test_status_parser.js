@@ -5,6 +5,7 @@ import {
     DropboxState,
     SocketErrorKind,
     classifyStatus,
+    extractSyncingNames,
     isActiveState,
     parseInfoJson,
 } from '../lib/statusParser.js';
@@ -209,6 +210,27 @@ test('classifies error on sync error message', () => {
     });
     assertEqual(snap.state, DropboxState.ERROR, 'state');
     assertEqual(snap.title, 'Sync error', 'title');
+});
+
+test('extractSyncingNames extracts unique quoted filenames from status lines', () => {
+    const names = extractSyncingNames([
+        'Syncing "development.tar.xz"',
+        'Uploading "development.tar.xz"...',
+        'Downloading "notes.txt"',
+    ]);
+    assertDeepEqual(names, ['development.tar.xz', 'notes.txt'], 'extracted names');
+});
+
+test('classifies error when a syncing file is reported unsyncable', () => {
+    const snap = classifyStatus({
+        installed: true,
+        accounts: sampleAccounts,
+        statusLines: ['Syncing "development.tar.xz"', 'Uploading "development.tar.xz"...'],
+        unsyncableFiles: ['development.tar.xz'],
+    });
+    assertEqual(snap.state, DropboxState.ERROR, 'state');
+    assertEqual(snap.title, 'Sync error', 'title');
+    assertEqual(snap.details[0], 'Can\'t sync "development.tar.xz"', 'unsyncable detail');
 });
 
 test('falls back gracefully on unrecognized / localized text', () => {

@@ -1,15 +1,78 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-.dbox-indicator-icon {
-    opacity: 1.0;
+#panel .panel-button.dbox-panel-button {
+    -natural-hpadding: 9px;
+    -minimum-hpadding: 8px;
 }
 
-.dbox-state-paused {
+#panel .panel-button.dbox-panel-button .dbox-panel-box {
+    spacing: 0.25em;
+}
+
+#panel .panel-button.dbox-panel-button .dbox-indicator-icon {
+    icon-size: 1.091em;
+    padding: 0;
+    margin: 0;
+}
+
+#panel .panel-button.dbox-panel-button .dbox-status-icon {
+    icon-size: 0.727em;
+    padding: 0;
+    margin: 0;
+}
+
+.dbox-panel-box.dbox-state-paused {
     opacity: 0.75;
 }
 
-.dbox-state-dimmed {
+.dbox-panel-box.dbox-state-dimmed {
     opacity: 0.55;
+}
+
+/* Status pill colors (vivid GNOME HIG palette tones) */
+#panel .panel-button.dbox-panel-button.dbox-pill-syncing {
+    color: #ffffff;
+    box-shadow: inset 0 0 0 100px #ff7800;
+}
+
+#panel .panel-button.dbox-panel-button.dbox-pill-syncing:focus,
+#panel .panel-button.dbox-panel-button.dbox-pill-syncing:hover {
+    box-shadow: inset 0 0 0 100px #ff881f;
+}
+
+#panel .panel-button.dbox-panel-button.dbox-pill-syncing:active,
+#panel .panel-button.dbox-panel-button.dbox-pill-syncing:checked {
+    box-shadow: inset 0 0 0 100px #ff9638;
+}
+
+#panel .panel-button.dbox-panel-button.dbox-pill-synced {
+    color: #ffffff;
+    box-shadow: inset 0 0 0 100px #2ec27e;
+}
+
+#panel .panel-button.dbox-panel-button.dbox-pill-synced:focus,
+#panel .panel-button.dbox-panel-button.dbox-pill-synced:hover {
+    box-shadow: inset 0 0 0 100px #3fd18e;
+}
+
+#panel .panel-button.dbox-panel-button.dbox-pill-synced:active,
+#panel .panel-button.dbox-panel-button.dbox-pill-synced:checked {
+    box-shadow: inset 0 0 0 100px #52db9c;
+}
+
+#panel .panel-button.dbox-panel-button.dbox-pill-error {
+    color: #ffffff;
+    box-shadow: inset 0 0 0 100px #e01b24;
+}
+
+#panel .panel-button.dbox-panel-button.dbox-pill-error:focus,
+#panel .panel-button.dbox-panel-button.dbox-pill-error:hover {
+    box-shadow: inset 0 0 0 100px #ec2f38;
+}
+
+#panel .panel-button.dbox-panel-button.dbox-pill-error:active,
+#panel .panel-button.dbox-panel-button.dbox-pill-error:checked {
+    box-shadow: inset 0 0 0 100px #f3464e;
 }
 
 .dbox-menu-header-box {
@@ -57,7 +120,7 @@
 }
 
 .dbox-menu-updated {
-    font-size: 0.85em;
-    opacity: 0.65;
+    font-size: 0.75em;
+    opacity: 0.55;
     padding-left: 16px;
 }

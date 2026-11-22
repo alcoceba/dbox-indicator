@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.dbox-indicator" path="/org/gnome/shell/extensions/dbox-indicator/">
+    <key name="use-status-colors" type="b">
+      <default>true</default>
+      <summary>Use status colors</summary>
+      <description>Highlight the top-bar indicator pill in vivid orange while syncing, green briefly after syncing completes, and red on errors.</description>
+    </key>
+  </schema>
+</schemalist>
