@@ -4,15 +4,24 @@ A lightweight, native GNOME Shell extension that shows the live status of the of
 
 Tested on **Fedora Linux 45 (Workstation Edition)** with **GNOME Shell 51**.
 
+## Icon States
+
+| Top Bar | State | Description |
+| :---: | :--- | :--- |
+| <img src="docs/screenshots/state-connected.png" alt="Connected" width="76" height="32"> | **Connected** (`Up to date`) | Clean single Dropbox icon when idle and synced |
+| <img src="docs/screenshots/state-synced.png" alt="Just synced" width="76" height="32"> | **Just synced** (`4s` flash) | Vivid green pill with checkmark briefly shown right after syncing finishes |
+| <img src="docs/screenshots/state-syncing.png" alt="Syncing" width="76" height="32"> | **Syncing** | Vivid orange pill with refresh icon while indexing, uploading, or downloading |
+| <img src="docs/screenshots/state-paused.png" alt="Paused" width="76" height="32"> | **Paused** | Dropbox icon with pause symbol (`Syncing paused`) |
+| <img src="docs/screenshots/state-connecting.png" alt="Connecting" width="76" height="32"> | **Connecting** | Dropbox icon with refresh symbol while connecting to Dropbox |
+| <img src="docs/screenshots/state-disconnected.png" alt="Disconnected" width="76" height="32"> | **Disconnected** | Dropbox icon with unavailable symbol when offline or daemon is stopped |
+| <img src="docs/screenshots/state-not-configured.png" alt="Not configured or not installed" width="76" height="32"> | **Not configured / Not installed** | Dropbox icon with `?` symbol when unlinked or Dropbox is not installed |
+| <img src="docs/screenshots/state-error.png" alt="Error" width="76" height="32"> | **Error** | Vivid red pill with warning symbol on sync errors or unresponsive daemon |
+
+> Colored status pills can be toggled on or off live in **Preferences** (`Use status colors`).
+
 ## Features
 
-- **Native GNOME top-bar indicator** pairing a full-size symbolic Dropbox icon with a tiny side-by-side Adwaita status icon and vivid GNOME-style pill highlights (optional — can be disabled in **Preferences**):
-  - **Connected (`Up to date`)** — clean single Dropbox icon; flashes a vivid green pill with checkmark for `4s` right after syncing finishes
-  - **Syncing (`Syncing…` / `Indexing` / `Uploading` / `Downloading`)** — vivid orange pill with tiny refresh icon
-  - **Paused (`Syncing paused`)** — tiny pause icon (slightly dimmed)
-  - **Connecting / Disconnected** — tiny refresh / unavailable icon (dimmed)
-  - **Not configured / Not installed** — tiny `?` icon (dimmed)
-  - **Error / Not responding** — tiny warning icon with a vivid red pill highlight
+- **Native GNOME top-bar indicator:** Pairs a full-size symbolic Dropbox icon with a side-by-side Adwaita status icon and vivid GNOME-style pill highlights (optional — can be disabled in **Preferences**).
 - **Preferences (`Use status colors`):** Toggle pill colors on/off live from GNOME Extensions preferences (`gnome-extensions prefs dbox-indicator@alcoceba.github.io`).
 - **Read-only status popover:** Displays live sync details, error messages or setup hints, account type & local folder path (from `~/.dropbox/info.json`), last-updated timestamp, and an in-place **Refresh** button.
 - **Lightweight & non-blocking:** Talks asynchronously over `~/.dropbox/command_socket` via `Gio.SocketClient` (no Python subprocess polling) and reacts immediately to daemon start/stop/config changes via `Gio.FileMonitor`.
