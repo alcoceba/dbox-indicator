@@ -21,14 +21,6 @@
     margin: 0;
 }
 
-.dbox-panel-box.dbox-state-paused {
-    opacity: 0.75;
-}
-
-.dbox-panel-box.dbox-state-dimmed {
-    opacity: 0.55;
-}
-
 /* Status pill colors (vivid GNOME HIG palette tones) */
 #panel .panel-button.dbox-panel-button.dbox-pill-syncing {
     color: #ffffff;
@@ -90,7 +82,6 @@
 
 .dbox-menu-details {
     font-size: 0.9em;
-    opacity: 0.85;
     max-width: 300px;
     padding-top: 2px;
 }
@@ -106,7 +97,6 @@
 
 .dbox-menu-meta-key {
     font-size: 0.9em;
-    opacity: 0.7;
     min-width: 64px;
 }
 
@@ -121,6 +111,5 @@
 
 .dbox-menu-updated {
     font-size: 0.75em;
-    opacity: 0.55;
     padding-left: 16px;
 }

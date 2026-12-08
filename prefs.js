@@ -7,7 +7,7 @@ import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/ex
 
 export default class DBoxIndicatorPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
-        const settings = this.getSettings();
+        window._settings = this.getSettings();
 
         const page = new Adw.PreferencesPage({
             title: 'Appearance',
@@ -24,7 +24,7 @@ export default class DBoxIndicatorPreferences extends ExtensionPreferences {
             subtitle: 'Tint the indicator pill in vivid orange while syncing, green briefly when synced, and red on errors.',
         });
 
-        settings.bind(
+        window._settings.bind(
             'use-status-colors',
             colorRow,
             'active',

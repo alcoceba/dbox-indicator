@@ -12,38 +12,45 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {DropboxState} from '../lib/statusParser.js';
 
+const OPACITY_FULL = 255;
+const OPACITY_PAUSED = Math.round(255 * 0.75);
+const OPACITY_DIMMED = Math.round(255 * 0.55);
+const OPACITY_MENU_DETAILS = Math.round(255 * 0.85);
+const OPACITY_MENU_META_KEY = Math.round(255 * 0.7);
+const OPACITY_MENU_UPDATED = Math.round(255 * 0.55);
+
 const STATE_VISUALS = Object.freeze({
     [DropboxState.CONNECTED]: {
         statusIconName: null,
-        dimClass: null,
+        opacity: OPACITY_FULL,
     },
     [DropboxState.SYNCING]: {
         statusIconName: 'view-refresh-symbolic',
-        dimClass: null,
+        opacity: OPACITY_FULL,
     },
     [DropboxState.PAUSED]: {
         statusIconName: 'media-playback-pause-symbolic',
-        dimClass: 'dbox-state-paused',
+        opacity: OPACITY_PAUSED,
     },
     [DropboxState.CONNECTING]: {
         statusIconName: 'view-refresh-symbolic',
-        dimClass: 'dbox-state-dimmed',
+        opacity: OPACITY_DIMMED,
     },
     [DropboxState.DISCONNECTED]: {
         statusIconName: 'action-unavailable-symbolic',
-        dimClass: 'dbox-state-dimmed',
+        opacity: OPACITY_DIMMED,
     },
     [DropboxState.NOT_CONFIGURED]: {
         statusIconName: 'dialog-question-symbolic',
-        dimClass: 'dbox-state-dimmed',
+        opacity: OPACITY_DIMMED,
     },
     [DropboxState.NOT_INSTALLED]: {
         statusIconName: 'dialog-question-symbolic',
-        dimClass: 'dbox-state-dimmed',
+        opacity: OPACITY_DIMMED,
     },
     [DropboxState.ERROR]: {
         statusIconName: 'dialog-warning-symbolic',
-        dimClass: null,
+        opacity: OPACITY_FULL,
     },
 });
 
@@ -53,7 +60,6 @@ const PILL_CLASSES = Object.freeze({
     error: 'dbox-pill-error',
 });
 
-const ALL_DIM_CLASSES = ['dbox-state-paused', 'dbox-state-dimmed'];
 const ALL_PILL_CLASSES = Object.values(PILL_CLASSES);
 
 function abbreviateHome(path) {
@@ -104,6 +110,7 @@ class RefreshMenuItem extends PopupMenu.PopupBaseMenuItem {
             text: '',
             style_class: 'dbox-menu-updated',
             y_align: Clutter.ActorAlign.CENTER,
+            opacity: OPACITY_MENU_UPDATED,
         });
         this.add_child(this._updatedLabel);
     }
@@ -205,6 +212,7 @@ export class DBoxIndicator extends PanelMenu.Button {
             text: '',
             style_class: 'dbox-menu-details',
             visible: false,
+            opacity: OPACITY_MENU_DETAILS,
         });
         this._detailsLabel.clutter_text.line_wrap = true;
         this._detailsLabel.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
@@ -249,11 +257,7 @@ export class DBoxIndicator extends PanelMenu.Button {
         if (pillClass)
             this.add_style_class_name(pillClass);
 
-        for (const cls of ALL_DIM_CLASSES)
-            this._panelBox.remove_style_class_name(cls);
-
-        if (!pillClass && visual.dimClass)
-            this._panelBox.add_style_class_name(visual.dimClass);
+        this._panelBox.opacity = pillClass ? OPACITY_FULL : visual.opacity;
     }
 
     _updateAccounts(accounts) {
@@ -300,6 +304,7 @@ export class DBoxIndicator extends PanelMenu.Button {
             text: keyText,
             style_class: 'dbox-menu-meta-key',
             y_align: Clutter.ActorAlign.START,
+            opacity: OPACITY_MENU_META_KEY,
         });
         row.add_child(keyLabel);
 
